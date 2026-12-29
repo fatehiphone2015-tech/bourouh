@@ -1,0 +1,17 @@
+{
+  "name": "midad",
+  "version": "1.0.0",
+  "description": "Kahleleche school management",
+  "author": "Kahleleche contributors",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win" },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.0.12" },
+  "build": {
+    "appId": "org.midad.school",
+    "productName": "Kahleleche",
+    "files": ["main.js", "index.html"],
+    "win": { "target": "nsis", "icon": "icon.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Kahleleche-Setup.exe" }
+  }
+}

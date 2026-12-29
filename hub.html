@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إشعارات مِداد</title>
+<style>
+body{margin:0;min-height:100vh;font-family:"Segoe UI",Tahoma,sans-serif;color:#fff;background:linear-gradient(160deg,#0b2a22,#17453b 60%,#0e1b2e)}
+main{max-width:700px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:10px;border:0}
+button{background:#f2c14e;color:#14261f;font-weight:700;cursor:pointer}
+.n{background:#ffffff17;border-radius:16px;padding:16px;margin:12px 0;border-inline-start:8px solid #f2c14e;white-space:pre-wrap;overflow-wrap:anywhere}
+.عاجل{border-color:#ff6b6b}.اجتماع{border-color:#6bc5ff}
+small{display:block;opacity:.75}
+.tv main{max-width:90vw;font-size:2.4vw}
+#clock{text-align:center;font-size:6vw;color:#f2c14e;margin:0}
+#pop{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:6vw;background:#0b2a22f7;font-size:5vw;white-space:pre-wrap}
+#pop[hidden],[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<form id="login"><h1>إشعارات المؤسسة</h1><input id="pin" inputmode="numeric" placeholder="الرمز" required><button>دخول وتفعيل الصوت</button></form>
+<p id="clock" hidden></p>
+<form id="send" hidden>
+<input name="from" placeholder="اسمك" maxlength="60" required>
+<select name="type"><option>إشعار</option><option>اجتماع</option><option>عاجل</option></select>
+<input name="when" type="datetime-local" aria-label="موعد الاجتماع">
+<textarea name="text" rows="3" maxlength="500" placeholder="نص الرسالة" required></textarea>
+<button>إرسال</button><p id="msg" role="status"></p>
+</form>
+<div id="list"></div>
+</main>
+<div id="pop" hidden></div>
+<script>
+const $=i=>document.getElementById(i),esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let pin='',role='',seen=null,audio;
+const api=(body)=>fetch('/notes',{method:body?'POST':'GET',headers:{'X-Pin':pin,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+function chime(){
+ [660,880,1100].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.25;o.frequency.value=f;g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.8);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.8)});
+}
+const card=n=>`<div class="n ${esc(n.type)}"><b>${esc(n.type)}</b> ${esc(n.text)}<small>${esc(n.from)} | ${esc(n.time)}${n.when?' | الموعد: '+esc(n.when.replace('T',' ')):''}</small>${role==='admin'?`${n.ok?'':`<button onclick="act('approve',${+n.id})">موافقة ونشر</button>`}<button onclick="act('delete',${+n.id})">حذف</button>`:''}</div>`;
+function alertNew(n){
+ chime();navigator.vibrate?.(300);
+ if(role!=='tv')return;
+ const p=$('pop');p.textContent=n.type+'\n'+n.text+'\n'+n.from;p.hidden=false;
+ if(window.Tv)Tv.speak(n.type+'. '+n.text);
+ else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(n.type+'. '+n.text);u.lang='ar';speechSynthesis.speak(u)}
+ setTimeout(()=>p.hidden=true,15000);
+}
+async function load(){
+ try{
+  const r=await api();
+  if(!r.ok){role='';$('login').hidden=false;return}
+  const d=await r.json();role=d.role;
+  $('login').hidden=true;$('send').hidden=role==='tv';$('clock').hidden=role!=='tv';
+  document.body.classList.toggle('tv',role==='tv');
+  if(role==='tv')try{localStorage.setItem('tvpin',pin)}catch(e){}
+  const fresh=d.notes.filter(n=>(n.ok||role==='admin')&&seen&&!seen.has(n.id+'-'+n.ok));
+  seen=new Set(d.notes.map(n=>n.id+'-'+n.ok));
+  if(fresh.length)alertNew(fresh.at(-1));
+  $('list').innerHTML=[...d.notes].reverse().slice(0,role==='tv'?4:50).map(card).join('')||'<p>لا توجد إشعارات.</p>';
+ }catch(e){}
+}
+async function act(action,id){await api({action,id});load()}
+$('login').onsubmit=e=>{e.preventDefault();pin=$('pin').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');audio=audio||new AudioContext();seen=null;load()};
+$('send').onsubmit=async e=>{e.preventDefault();const f=e.target,r=await api(Object.fromEntries(new FormData(f))).catch(()=>({}));$('msg').textContent=r.ok?(role==='admin'?'نُشر الإشعار':'أُرسل، بانتظار موافقة الإدارة'):'تعذر الإرسال';if(r.ok)f.text.value='';load()};
+setInterval(()=>{if(role)load();$('clock').textContent=new Date().toLocaleTimeString('ar-DZ',{hour:'2-digit',minute:'2-digit'})},4000);
+try{pin=localStorage.getItem('tvpin')||''}catch(e){}
+if(pin){audio=new AudioContext();load()}
+</script>
+</body>
+</html>
